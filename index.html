@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UHNM Colorectal 2WW Triage — Decision Support Tool v2</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --blue-900: #1e3a5f; --blue-600: #2563eb; --blue-200: #bfdbfe; --blue-100: #dbeafe; --blue-50: #eff6ff;
+    --red-700: #b91c1c; --red-600: #dc2626; --red-100: #fee2e2; --red-50: #fef2f2;
+    --amber-700: #b45309; --amber-600: #d97706; --amber-200: #fde68a; --amber-100: #fef3c7; --amber-50: #fffbeb;
+    --emerald-600: #059669; --emerald-100: #d1fae5; --emerald-50: #ecfdf5;
+    --purple-200: #e9d5ff; --purple-50: #faf5ff;
+    --rose-200: #fecdd3; --rose-50: #fff1f2;
+    --slate-800: #1e293b; --slate-700: #334155; --slate-600: #475569; --slate-500: #64748b;
+    --slate-400: #94a3b8; --slate-300: #cbd5e1; --slate-200: #e2e8f0; --slate-100: #f1f5f9; --slate-50: #f8fafc;
+    --radius: 8px; --radius-lg: 12px;
+  }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%); min-height: 100vh; color: var(--slate-700); line-height: 1.5; }
+  .header { background: linear-gradient(135deg, var(--blue-900) 0%, var(--blue-600) 100%); color: white; padding: 20px 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  .header-inner { max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+  .header .subtitle { color: var(--blue-200); font-size: 0.85rem; margin-top: 4px; }
+  .header .refs { text-align: right; font-size: 0.7rem; color: var(--blue-200); line-height: 1.6; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px 16px; display: grid; grid-template-columns: 3fr 2fr; gap: 24px; }
+  @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+  .section { border: 1px solid var(--slate-200); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; }
+  .section-title { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; }
+  .section.rose { background: var(--rose-50); border-color: var(--rose-200); } .section.rose .section-title { color: var(--red-700); }
+  .section.amber { background: var(--amber-50); border-color: var(--amber-200); } .section.amber .section-title { color: var(--amber-700); }
+  .section.blue { background: var(--blue-50); border-color: var(--blue-200); } .section.blue .section-title { color: var(--blue-600); }
+  .section.emerald { background: var(--emerald-50); border-color: #a7f3d0; } .section.emerald .section-title { color: var(--emerald-600); }
+  .section.purple { background: var(--purple-50); border-color: var(--purple-200); } .section.purple .section-title { color: #7c3aed; }
+  .section.slate { background: var(--slate-50); border-color: var(--slate-200); } .section.slate .section-title { color: var(--slate-600); }
+  .field-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 600px) { .field-row { grid-template-columns: 1fr; } }
+  .field label { display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--slate-600); margin-bottom: 4px; }
+  .field input, .field select, .field textarea { width: 100%; border: 1px solid var(--slate-300); border-radius: 6px; padding: 8px 10px; font-size: 0.85rem; background: white; font-family: inherit; }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: none; box-shadow: 0 0 0 2px var(--blue-200); border-color: var(--blue-600); }
+  .field .hint { font-size: 0.7rem; color: var(--slate-400); margin-top: 3px; }
+  .cb { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; cursor: pointer; }
+  .cb:hover span { color: var(--slate-800); }
+  .cb input[type="checkbox"], .cb input[type="radio"] { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--blue-600); flex-shrink: 0; cursor: pointer; }
+  .cb span { font-size: 0.85rem; color: var(--slate-700); }
+  .cb.bold span { font-weight: 600; }
+  .cb.sub span { font-size: 0.8rem; color: var(--slate-500); }
+  .cb.indent { padding-left: 24px; }
+  .sub-options { display: flex; gap: 16px; padding-left: 24px; }
+  .divider { border-top: 1px solid; margin: 10px 0; opacity: 0.3; }
+  .divider.amber { border-color: var(--amber-600); }
+  .sub-heading { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin: 8px 0 6px; }
+  .btn-row { display: flex; gap: 12px; margin-top: 8px; }
+  .btn-primary { flex: 1; padding: 12px; border: none; border-radius: var(--radius); font-size: 0.95rem; font-weight: 700; color: white; background: linear-gradient(135deg, var(--blue-900), var(--blue-600)); cursor: pointer; box-shadow: 0 2px 8px rgba(37,99,235,0.3); }
+  .btn-primary:hover { box-shadow: 0 4px 16px rgba(37,99,235,0.4); }
+  .btn-reset { padding: 12px 24px; border: 1px solid var(--slate-300); border-radius: var(--radius); font-size: 0.9rem; font-weight: 600; color: var(--slate-600); background: white; cursor: pointer; }
+  .btn-reset:hover { background: var(--slate-50); }
+  .result-panel { border-radius: var(--radius-lg); border: 2px solid; overflow: hidden; }
+  .result-panel.urgent { border-color: #fca5a5; background: var(--red-50); }
+  .result-panel.review { border-color: var(--amber-200); background: var(--amber-50); }
+  .result-panel.standard { border-color: var(--blue-200); background: var(--blue-50); }
+  .result-panel.none { border-color: var(--slate-300); background: var(--slate-50); }
+  .result-header { padding: 16px 20px; border-bottom: 1px solid inherit; display: flex; justify-content: space-between; align-items: center; }
+  .result-header h2 { font-size: 1.1rem; font-weight: 700; color: var(--slate-800); }
+  .badge { font-size: 0.65rem; font-weight: 700; padding: 4px 12px; border-radius: 20px; color: white; letter-spacing: 0.04em; }
+  .badge.urgent { background: var(--red-600); } .badge.review { background: var(--amber-600); } .badge.standard { background: var(--blue-600); } .badge.none { background: var(--slate-500); }
+  .result-body { padding: 20px; }
+  .result-body .label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--slate-500); margin-bottom: 4px; }
+  .result-body .pathway { font-size: 1.25rem; font-weight: 700; color: var(--slate-800); margin-bottom: 16px; }
+  .result-body .group { margin-bottom: 14px; }
+  .inv-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .inv-tag { background: white; border: 1px solid var(--slate-300); color: var(--slate-700); font-size: 0.8rem; padding: 4px 12px; border-radius: 20px; font-weight: 500; }
+  .criteria-list, .flag-list, .note-list { list-style: none; padding: 0; }
+  .criteria-list li { font-size: 0.8rem; color: var(--slate-700); padding: 2px 0; display: flex; align-items: flex-start; gap: 6px; }
+  .criteria-list li::before { content: "✓"; color: var(--emerald-600); font-weight: 700; flex-shrink: 0; }
+  .flag-list li { font-size: 0.8rem; color: var(--red-700); background: var(--red-100); padding: 6px 10px; border-radius: 6px; margin-bottom: 4px; }
+  .flag-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--red-600); margin-bottom: 6px; }
+  .note-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--blue-600); margin-bottom: 6px; }
+  .note-list li { font-size: 0.8rem; color: #1e40af; background: var(--blue-100); padding: 6px 10px; border-radius: 6px; margin-bottom: 4px; }
+  .result-footer { padding: 12px 20px; background: var(--slate-100); border-top: 1px solid var(--slate-200); }
+  .result-footer p { font-size: 0.7rem; color: var(--slate-500); line-height: 1.5; }
+  .placeholder { border: 2px dashed var(--slate-300); border-radius: var(--radius-lg); padding: 40px 20px; text-align: center; background: rgba(255,255,255,0.5); }
+  .placeholder .icon { font-size: 2.5rem; margin-bottom: 8px; }
+  .placeholder .msg { color: var(--slate-500); font-weight: 500; }
+  .placeholder .sub { color: var(--slate-400); font-size: 0.8rem; margin-top: 4px; }
+  .fit-ref { margin-top: 16px; border: 1px solid var(--slate-200); border-radius: var(--radius); background: white; padding: 14px; }
+  .fit-ref h4 { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--slate-500); margin-bottom: 8px; }
+  .fit-ref .row { display: flex; justify-content: space-between; font-size: 0.75rem; padding: 2px 0; }
+  .fit-ref .row .val { font-weight: 600; }
+  .fit-ref .row .val.red { color: var(--red-600); }
+  .fit-ref .row .val.amber { color: var(--amber-600); }
+  .fit-ref .row .val.green { color: var(--emerald-600); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <h1>Colorectal 2WW Triage</h1>
+      <div class="subtitle">UHNM Urgent Suspected Cancer Referral — Decision Support Tool v2</div>
+    </div>
+    <div class="refs">
+      <div>NICE NG12 (Oct 2023) · DG56 (Aug 2023)</div>
+      <div>UHNM Pathway (Jul 2024)</div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+<!-- ═══ LEFT: FORM ═══ -->
+<div id="form-col">
+
+  <!-- Demographics -->
+  <div class="section slate">
+    <div class="section-title">Patient Demographics</div>
+    <div class="field-row">
+      <div class="field"><label>Age</label><input type="number" id="age" placeholder="Years" min="0" max="120"></div>
+      <div class="field"><label>Sex</label><select id="sex"><option value="">Select</option><option value="male">Male</option><option value="female">Female</option></select></div>
+      <div class="field"><label>FIT Score</label><input type="number" id="fitScore" placeholder="µg Hb/g" min="0" step="0.1"><div class="hint">Abnormal &gt;10 · Enter 0 if negative</div></div>
+    </div>
+    <div style="margin-top:10px">
+      <div class="field"><label>WHO Performance Status</label>
+        <select id="whoStatus"><option value="">Select</option><option value="0">0 — Fully active</option><option value="1">1 — Able to carry out light work</option><option value="2">2 — Up and about &gt;50% waking time</option><option value="3">3 — Confined to bed/chair &gt;50%</option><option value="4">4 — Confined to bed/chair 100%</option></select>
+      </div>
+    </div>
+    <div style="margin-top:10px">
+      <label class="cb"><input type="checkbox" id="isAnaemic"><span>Patient is anaemic</span></label>
+    </div>
+  </div>
+
+  <!-- Red flags: no FIT needed -->
+  <div class="section rose">
+    <div class="section-title">Any Age — Red Flags (FIT not required before referral)</div>
+    <label class="cb"><input type="checkbox" id="analMass"><span>Unexplained anal mass or anal ulceration</span></label>
+    <label class="cb"><input type="checkbox" id="rectalMass"><span>Rectal mass</span></label>
+    <label class="cb"><input type="checkbox" id="imagingMalignancy"><span>Suspicion of colorectal malignancy on imaging</span></label>
+  </div>
+
+  <!-- FIT-dependent symptoms -->
+  <div class="section amber">
+    <div class="section-title">FIT Required — Symptom Criteria</div>
+
+    <!-- Any age abdominal mass -->
+    <div class="sub-heading" style="color:var(--amber-700)">Abdominal Mass</div>
+    <label class="cb indent"><input type="checkbox" id="abdominalMass"><span>Any age — Abdominal mass</span></label>
+
+    <!-- 40+ weight loss + abdo pain -->
+    <div class="divider amber"></div>
+    <div class="sub-heading" style="color:var(--amber-700)">Aged 40+ with unexplained weight loss AND abdominal pain</div>
+    <label class="cb indent"><input type="checkbox" id="weightLoss_over40"><span>Weight loss</span></label>
+    <label class="cb indent"><input type="checkbox" id="abdominalPain_over40"><span>Abdominal pain</span></label>
+
+    <!-- 50+ symptoms -->
+    <div class="divider amber"></div>
+    <div class="sub-heading" style="color:var(--amber-700)">Aged 50+ with any of the following unexplained symptoms</div>
+    <label class="cb indent"><input type="checkbox" id="rectalBleeding_over50"><span>Rectal bleeding</span></label>
+    <div class="sub-options" id="bleedType_over50" style="display:none">
+      <label class="cb sub"><input type="checkbox" id="freshBlood_over50"><span>Fresh rectal blood</span></label>
+      <label class="cb sub"><input type="checkbox" id="darkBlood_over50"><span>Dark rectal blood</span></label>
+    </div>
+    <label class="cb indent"><input type="checkbox" id="abdominalPain_over50"><span>Abdominal pain</span></label>
+    <label class="cb indent"><input type="checkbox" id="weightLoss_over50"><span>Weight loss</span></label>
+
+    <!-- Under 50 rectal bleeding -->
+    <div class="divider amber"></div>
+    <div class="sub-heading" style="color:var(--amber-700)">Aged under 50 with rectal bleeding</div>
+    <label class="cb indent"><input type="checkbox" id="rectalBleeding_under50"><span>Rectal bleeding</span></label>
+    <div class="sub-options" id="bleedType_under50" style="display:none">
+      <label class="cb sub"><input type="checkbox" id="freshBlood_under50"><span>Fresh rectal blood</span></label>
+      <label class="cb sub"><input type="checkbox" id="darkBlood_under50"><span>Dark rectal blood</span></label>
+    </div>
+    <label class="cb indent"><input type="checkbox" id="abdominalPain_under50"><span>AND abdominal pain</span></label>
+    <label class="cb indent"><input type="checkbox" id="weightLoss_under50"><span>AND/OR weight loss</span></label>
+
+    <!-- Under 50 rectal bleeding + CIBH -->
+    <div class="divider amber"></div>
+    <div class="sub-heading" style="color:var(--amber-700)">Aged under 50 with rectal bleeding AND change in bowel habit</div>
+    <label class="cb indent"><input type="checkbox" id="rectalBleedCIBH_under50"><span>Rectal bleeding + CIBH (under 50)</span></label>
+
+    <!-- IDA -->
+    <div class="divider amber"></div>
+    <div class="sub-heading" style="color:var(--amber-700)">Iron Deficiency Anaemia</div>
+    <label class="cb indent"><input type="checkbox" id="ida_under50"><span>IDA aged under 50</span></label>
+    <label class="cb indent"><input type="checkbox" id="ida_over50"><span>IDA aged 50 and over</span></label>
+
+    <!-- CIBH -->
+    <div class="divider amber"></div>
+    <div class="sub-heading" style="color:var(--amber-700)">Change in Bowel Habit (alone)</div>
+    <label class="cb indent"><input type="checkbox" id="cibh_under50"><span>CIBH aged under 50 (per DG56: FIT ≥10 qualifies for 2WW)</span></label>
+    <label class="cb indent"><input type="checkbox" id="cibh_50to85"><span>CIBH aged 50–85</span></label>
+    <label class="cb indent"><input type="checkbox" id="cibh_over85"><span>CIBH aged over 85</span></label>
+
+    <!-- Weight loss alone -->
+    <div class="divider amber"></div>
+    <div class="sub-heading" style="color:var(--amber-700)">Weight Loss (alone, without abdominal pain)</div>
+    <label class="cb indent"><input type="checkbox" id="wl_under50"><span>Weight loss aged under 50</span></label>
+    <label class="cb indent"><input type="checkbox" id="wl_50to85"><span>Weight loss aged 50–85</span></label>
+    <label class="cb indent"><input type="checkbox" id="wl_over85"><span>Weight loss aged over 85</span></label>
+  </div>
+
+  <!-- DRE -->
+  <div class="section purple">
+    <div class="section-title">Digital Rectal Examination</div>
+    <label class="cb"><input type="checkbox" id="dreDone"><span>DRE performed</span></label>
+    <div id="dreFields_done" style="display:none; margin-top:8px">
+      <div class="field"><label>DRE Findings</label><input type="text" id="dreFindings" placeholder="e.g. NAD / mass felt / haemorrhoids"></div>
+    </div>
+    <div id="dreFields_notdone" style="margin-top:8px">
+      <div class="field"><label>If not possible, state reason</label><input type="text" id="dreNotPossibleReason" placeholder="Reason DRE not performed"></div>
+    </div>
+  </div>
+
+  <!-- Medications -->
+  <div class="section blue">
+    <div class="section-title">Medications</div>
+    <div style="display:flex; gap:24px">
+      <label class="cb"><input type="checkbox" id="onAnticoagulants"><span>On anticoagulants</span></label>
+      <label class="cb"><input type="checkbox" id="onAntiplatelets"><span>On antiplatelet drugs</span></label>
+    </div>
+    <div id="medDetails" style="display:none; margin-top:8px">
+      <div class="field"><input type="text" id="anticoagulantDetails" placeholder="Drug names and doses"></div>
+    </div>
+    <div id="coagField" style="display:none">
+      <label class="cb sub indent"><input type="checkbox" id="coagProfileDone"><span>Coagulation profile done (not required for DOACs/LMWH)</span></label>
+    </div>
+  </div>
+
+  <!-- Recent Investigations -->
+  <div class="section blue">
+    <div class="section-title">Recent Investigations</div>
+    <label class="cb"><input type="radio" name="recentInvest" id="recentInvestYes" value="yes"><span>Colonoscopy / relevant imaging within the last 12 months</span></label>
+    <label class="cb"><input type="radio" name="recentInvest" id="recentInvestNo" value="no"><span>No relevant imaging in the last 12 months</span></label>
+    <div id="recentInvestDetails" style="display:none; margin-top:8px">
+      <div class="field"><label>Details of recent investigation(s)</label><input type="text" id="recentInvestInfo" placeholder="e.g. Colonoscopy 03/2025 — NAD"></div>
+    </div>
+  </div>
+
+  <!-- Confirmations -->
+  <div class="section emerald">
+    <div class="section-title">Required Confirmations</div>
+    <label class="cb"><input type="checkbox" id="cancerDiscussed"><span>Cancer possibility discussed with patient</span></label>
+    <label class="cb"><input type="checkbox" id="patientAwareFindings"><span>Patient aware investigations may reveal additional significant findings</span></label>
+    <label class="cb"><input type="checkbox" id="patientAgreesInvasive"><span>Patient agrees to invasive tests (Endoscopy / CTC / CT TAP)</span></label>
+    <label class="cb"><input type="checkbox" id="bloodsConfirmed"><span>Recent bloods confirmed: FBC, U+E, eGFR, CRP (within 90 days)</span></label>
+    <div id="ferritinField" style="display:none">
+      <label class="cb indent"><input type="checkbox" id="ferritinTtg"><span>Serum Ferritin and tTG IgA also available (required for IDA)</span></label>
+    </div>
+    <label class="cb"><input type="checkbox" id="patientAvailable14Days"><span>Patient available within next 14 days</span></label>
+  </div>
+
+  <!-- Other -->
+  <div class="section slate">
+    <div class="section-title">Other Relevant Symptoms</div>
+    <div class="field"><textarea id="otherSymptoms" rows="3" placeholder="Any other relevant symptoms not covered by the guidelines..."></textarea></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-primary" onclick="runTriage()">Triage Referral</button>
+    <button class="btn-reset" onclick="resetForm()">Reset</button>
+  </div>
+</div>
+
+<!-- ═══ RIGHT: RESULT ═══ -->
+<div>
+  <div style="position:sticky;top:24px">
+    <div id="result-area">
+      <div class="placeholder"><div class="icon">📋</div><div class="msg">Complete the referral form</div><div class="sub">Triage output will appear here</div></div>
+    </div>
+    <div class="fit-ref">
+      <h4>FIT Score Reference (general guide — varies by pathway)</h4>
+      <div class="row"><span>&gt;100 µg Hb/g</span><span class="val red">→ Colonoscopy (most pathways)</span></div>
+      <div class="row"><span>10–100 µg Hb/g</span><span class="val amber">→ CTC (&lt;85yr) / CT AP (≥85yr)</span></div>
+      <div class="row"><span>&lt;10 µg Hb/g</span><span class="val green">→ Varies by symptom combination</span></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+// ═══ UI TOGGLES ═════════════════════════════════════════════════
+document.getElementById('rectalBleeding_over50').addEventListener('change', function() {
+  document.getElementById('bleedType_over50').style.display = this.checked ? 'flex' : 'none';
+});
+document.getElementById('rectalBleeding_under50').addEventListener('change', function() {
+  document.getElementById('bleedType_under50').style.display = this.checked ? 'flex' : 'none';
+});
+document.getElementById('dreDone').addEventListener('change', function() {
+  document.getElementById('dreFields_done').style.display = this.checked ? 'block' : 'none';
+  document.getElementById('dreFields_notdone').style.display = this.checked ? 'none' : 'block';
+});
+document.getElementById('onAnticoagulants').addEventListener('change', function() {
+  document.getElementById('coagField').style.display = this.checked ? 'block' : 'none';
+  toggleMedDetails();
+});
+document.getElementById('onAntiplatelets').addEventListener('change', toggleMedDetails);
+function toggleMedDetails() {
+  document.getElementById('medDetails').style.display =
+    (document.getElementById('onAnticoagulants').checked || document.getElementById('onAntiplatelets').checked) ? 'block' : 'none';
+}
+document.getElementById('ida_under50').addEventListener('change', function() {
+  if (this.checked) document.getElementById('ida_over50').checked = false;
+  toggleFerritin();
+});
+document.getElementById('ida_over50').addEventListener('change', function() {
+  if (this.checked) document.getElementById('ida_under50').checked = false;
+  toggleFerritin();
+});
+function toggleFerritin() {
+  document.getElementById('ferritinField').style.display =
+    (document.getElementById('ida_under50').checked || document.getElementById('ida_over50').checked) ? 'block' : 'none';
+}
+document.getElementById('recentInvestYes').addEventListener('change', function() {
+  document.getElementById('recentInvestDetails').style.display = this.checked ? 'block' : 'none';
+});
+document.getElementById('recentInvestNo').addEventListener('change', function() {
+  document.getElementById('recentInvestDetails').style.display = 'none';
+});
+
+// ═══ GATHER FORM ════════════════════════════════════════════════
+function getForm() {
+  var f = {};
+  f.age = document.getElementById('age').value;
+  f.fitScore = document.getElementById('fitScore').value;
+  var cbs = ['analMass','rectalMass','imagingMalignancy','abdominalMass','isAnaemic',
+    'weightLoss_over40','abdominalPain_over40',
+    'rectalBleeding_over50','freshBlood_over50','darkBlood_over50','abdominalPain_over50','weightLoss_over50',
+    'rectalBleeding_under50','freshBlood_under50','darkBlood_under50','abdominalPain_under50','weightLoss_under50',
+    'rectalBleedCIBH_under50',
+    'ida_under50','ida_over50',
+    'cibh_under50','cibh_50to85','cibh_over85',
+    'wl_under50','wl_50to85','wl_over85',
+    'dreDone','onAnticoagulants','onAntiplatelets','coagProfileDone',
+    'bloodsConfirmed','ferritinTtg','cancerDiscussed','patientAwareFindings','patientAgreesInvasive','patientAvailable14Days'];
+  cbs.forEach(function(id) { f[id] = document.getElementById(id).checked; });
+  f.dreFindings = document.getElementById('dreFindings').value;
+  f.dreNotPossibleReason = document.getElementById('dreNotPossibleReason').value;
+  f.recentInvestYes = document.getElementById('recentInvestYes').checked;
+  return f;
+}
+
+// ═══ TRIAGE ENGINE v2 ═══════════════════════════════════════════
+function triage(f) {
+  var age = f.age !== '' ? parseInt(f.age) : null;
+  var fit = f.fitScore !== '' ? parseFloat(f.fitScore) : null;
+  var reasons = [], flags = [], inv = [], notes = [];
+  var path = null, urg = 'standard';
+
+  function addInv(x) { if (inv.indexOf(x) === -1) inv.push(x); }
+
+  // ── 1. ANY AGE RED FLAGS (no FIT needed) ──────────────────────
+  if (f.analMass) { path = 'Urgent Surgical Assessment'; urg = 'urgent'; reasons.push('Anal mass/ulceration — any age'); addInv('Sigmoidoscopy / Rectal Bleed Clinic'); notes.push('FIT also recommended but not required before referral'); }
+  if (f.rectalMass) { path = 'Urgent Surgical Assessment'; urg = 'urgent'; reasons.push('Rectal mass — any age'); addInv('Sigmoidoscopy / Rectal Bleed Clinic'); }
+  if (f.imagingMalignancy) { path = 'Urgent — Malignancy on Imaging'; urg = 'urgent'; reasons.push('Suspicion of colorectal malignancy on imaging'); addInv('MDT review / Staging CT'); }
+  if (path && (f.analMass || f.rectalMass || f.imagingMalignancy)) {
+    return { pathway: path, urgency: urg, reasons: reasons, investigations: inv, flags: flags, triageNotes: notes };
+  }
+
+  // ── 2. ABDOMINAL MASS — any age (FIT required) ───────────────
+  if (f.abdominalMass) {
+    urg = 'urgent'; reasons.push('Abdominal mass — any age');
+    if (fit === null) { flags.push('FIT result REQUIRED'); path = 'Awaiting FIT'; }
+    else if (fit > 100) { path = 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('FIT >100 (' + fit + ')'); }
+    else if (fit >= 10) { path = 'CTC'; addInv('CTC'); reasons.push('FIT 10–100 (' + fit + ')'); }
+    else { path = 'CT Abdomen & Pelvis'; addInv('CT Abdomen & Pelvis'); reasons.push('FIT <10 (' + fit + ')'); }
+  }
+
+  // ── 3. AGED 40+: Weight loss AND abdominal pain ──────────────
+  if (f.weightLoss_over40 && f.abdominalPain_over40) {
+    if (age !== null && age < 40) { flags.push('Patient under 40 — does not meet criteria for this pathway'); }
+    else {
+      urg = 'urgent'; reasons.push('Aged ≥40: weight loss AND abdominal pain');
+      if (fit === null) { flags.push('FIT result REQUIRED'); }
+      else if (fit > 100) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); }
+      else if (fit >= 10) { path = path || 'CTC'; addInv('CTC'); }
+      else { flags.push('FIT <10 (' + fit + ') — consider CT TAP if high suspicion'); path = path || 'Consider CT TAP'; urg = path ? urg : 'review'; }
+    }
+  }
+
+  // ── 4. AGED 50+: Rectal bleeding ─────────────────────────────
+  if (f.rectalBleeding_over50 && age !== null && age >= 50) {
+    urg = 'urgent';
+    var bt = f.freshBlood_over50 ? 'Fresh' : f.darkBlood_over50 ? 'Dark' : 'Unspecified';
+    reasons.push('Rectal bleeding aged ≥50 (' + bt + ')');
+    if (fit === null) { flags.push('FIT result REQUIRED'); path = path || 'Awaiting FIT'; }
+    else if (fit > 100) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); }
+    else if (fit >= 10) { path = path || 'CTC'; addInv('CTC'); }
+    else { path = path || 'Rectal Bleed Clinic (Sigmoidoscopy)'; addInv('Flexible Sigmoidoscopy'); reasons.push('FIT <10 — rectal bleeding only → Sigmoidoscopy'); }
+  }
+
+  // ── 5. AGED 50+: Abdominal pain ──────────────────────────────
+  if (f.abdominalPain_over50 && age !== null && age >= 50) {
+    urg = 'urgent'; reasons.push('Abdominal pain aged ≥50');
+    if (fit === null) { flags.push('FIT result REQUIRED'); }
+    else if (fit > 100) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); }
+    else if (fit >= 10) { path = path || 'CTC'; addInv('CTC'); }
+    else { flags.push('FIT <10 — abdominal pain alone with low FIT'); }
+  }
+
+  // ── 6. AGED 50+: Weight loss — handled in weight loss section below
+
+  // ── 7. UNDER 50: Rectal bleeding + abdo pain / weight loss ───
+  if (f.rectalBleeding_under50 && age !== null && age < 50) {
+    if (f.abdominalPain_under50 || f.weightLoss_under50) {
+      urg = 'urgent';
+      var add = [];
+      if (f.abdominalPain_under50) add.push('abdominal pain');
+      if (f.weightLoss_under50) add.push('weight loss');
+      var bt2 = f.freshBlood_under50 ? 'Fresh' : f.darkBlood_under50 ? 'Dark' : 'Unspecified';
+      reasons.push('Rectal bleeding <50yr (' + bt2 + ') WITH ' + add.join(' and '));
+      if (fit === null) { flags.push('FIT result REQUIRED'); path = path || 'Awaiting FIT'; }
+      else if (fit > 100) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); }
+      else if (fit >= 10) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('Under 50 with rectal bleeding + symptoms — Colonoscopy'); }
+      else { path = path || 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('Under 50 with rectal bleeding + additional symptoms — Colonoscopy even with low FIT'); }
+    } else if (!f.rectalBleedCIBH_under50) {
+      // Rectal bleeding alone under 50 — still qualifies with positive FIT per DG56
+      urg = 'urgent';
+      reasons.push('Rectal bleeding <50yr');
+      if (fit === null) { flags.push('FIT result REQUIRED'); }
+      else if (fit > 100) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('FIT >100 (' + fit + ')'); }
+      else if (fit >= 10) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('Under 50, rectal bleeding, positive FIT (' + fit + ') — Colonoscopy'); }
+      else { path = path || 'Rectal Bleed Clinic (Sigmoidoscopy)'; addInv('Flexible Sigmoidoscopy'); reasons.push('FIT <10 — consider Sigmoidoscopy'); }
+    }
+  }
+
+  // ── 8. UNDER 50: Rectal bleeding + CIBH (flowchart-specific) ─
+  if (f.rectalBleedCIBH_under50) {
+    urg = 'urgent';
+    reasons.push('Rectal bleeding + CIBH aged <50');
+    if (f.isAnaemic) {
+      // With anaemia
+      reasons.push('Patient is anaemic');
+      if (fit === null) { flags.push('FIT result REQUIRED'); }
+      else if (fit > 100) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('FIT >100 (' + fit + ')'); }
+      else { path = path || 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('Rectal bleeding + CIBH <50 with anaemia — Colonoscopy regardless of FIT'); }
+    } else {
+      // Without anaemia
+      if (fit === null) { flags.push('FIT result REQUIRED'); }
+      else if (fit > 100) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('FIT >100 (' + fit + ')'); }
+      else if (fit >= 10) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('Rectal bleeding + CIBH <50, no anaemia, positive FIT — Colonoscopy'); }
+      else { path = path || 'Flexible Sigmoidoscopy'; addInv('Flexible Sigmoidoscopy'); reasons.push('Rectal bleeding + CIBH <50, no anaemia, FIT <10 — Sigmoidoscopy; if NAD → Colonoscopy'); notes.push('Flowchart: if Sigmoidoscopy NAD, proceed to Colonoscopy'); }
+    }
+  }
+
+  // ── 9. IDA <50 ────────────────────────────────────────────────
+  if (f.ida_under50) {
+    urg = 'urgent'; reasons.push('Iron deficiency anaemia aged <50');
+    notes.push('Serum Ferritin and tTG IgA required');
+    // <50yr IDA: Colonoscopy + OGD regardless of FIT
+    if (fit === null) { flags.push('FIT result REQUIRED'); }
+    path = path || 'Colonoscopy + OGD';
+    addInv('Colonoscopy'); addInv('OGD');
+    reasons.push('IDA <50 — Colonoscopy + OGD regardless of FIT');
+  }
+
+  // ── 10. IDA ≥50 ───────────────────────────────────────────────
+  if (f.ida_over50) {
+    urg = 'urgent'; reasons.push('Iron deficiency anaemia aged ≥50');
+    notes.push('Serum Ferritin and tTG IgA required');
+    if (fit === null) { flags.push('FIT result REQUIRED'); }
+    else if (age !== null && age > 85) {
+      // >85: Tagged CT + OGD
+      path = path || 'Tagged CT + OGD';
+      addInv('Tagged CT'); addInv('OGD');
+      reasons.push('IDA >85yr — Tagged CT + OGD');
+    } else if (fit > 100) {
+      path = path || 'Colonoscopy + OGD';
+      addInv('Colonoscopy'); addInv('OGD');
+      reasons.push('IDA ≥50, FIT >100 (' + fit + ') — Colonoscopy + OGD');
+    } else {
+      // FIT 10-100 AND FIT <10 both get CTC + OGD per flowchart
+      path = path || 'CTC + OGD';
+      addInv('CTC'); addInv('OGD');
+      reasons.push('IDA ≥50, FIT ' + fit + ' — CTC + OGD (flowchart: IDA warrants both upper and lower GI investigation)');
+    }
+  }
+
+  // ── 10b. CIBH <50 (not in UHNM flowchart but covered by NICE DG56) ──
+  if (f.cibh_under50) {
+    reasons.push('Change in bowel habit aged <50');
+    notes.push('CIBH <50 not on UHNM flowchart but NICE DG56 recommends FIT; FIT ≥10 qualifies for 2WW referral');
+    if (fit === null) { flags.push('FIT result REQUIRED — DG56 recommends FIT for CIBH under 60'); }
+    else if (fit >= 10) {
+      urg = 'urgent';
+      path = path || 'Colonoscopy';
+      addInv('Colonoscopy');
+      reasons.push('CIBH <50 with positive FIT (' + fit + ') — Colonoscopy (per DG56 FIT ≥10 threshold)');
+    } else {
+      flags.push('FIT <10 (' + fit + ') — CIBH <50 with negative FIT. Does not meet 2WW criteria but safety-net and consider re-referral if symptoms persist');
+      if (!path) urg = 'review';
+    }
+  }
+
+  // ── 11. CIBH 50-85 ───────────────────────────────────────────
+  if (f.cibh_50to85) {
+    urg = 'urgent'; reasons.push('Change in bowel habit aged 50–85');
+    if (fit === null) { flags.push('FIT result REQUIRED'); }
+    else if (fit > 100) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('FIT >100 (' + fit + ')'); }
+    else if (fit >= 10) { path = path || 'CTC'; addInv('CTC'); reasons.push('FIT 10–100 (' + fit + ')'); }
+    else { flags.push('FIT <10 (' + fit + ') — CIBH with low FIT, consider primary care management'); if (!path) urg = 'review'; }
+  }
+
+  // ── 12. CIBH >85 ─────────────────────────────────────────────
+  if (f.cibh_over85) {
+    urg = 'urgent'; reasons.push('Change in bowel habit aged >85');
+    path = path || 'Tagged CT';
+    addInv('Tagged CT');
+    reasons.push('CIBH >85yr — Tagged CT (flowchart: >85 bypasses endoscopy)');
+  }
+
+  // ── 13. WEIGHT LOSS — separate age bands per flowchart ────────
+  // Also covers the 50+ weight loss from the referral form
+  if (f.weightLoss_over50) {
+    // Redirect to appropriate age band
+    if (age !== null && age > 85) { f.wl_over85 = true; }
+    else if (age !== null && age >= 50) { f.wl_50to85 = true; }
+  }
+
+  if (f.wl_under50) {
+    urg = 'urgent'; reasons.push('Weight loss aged <50');
+    if (fit === null) { flags.push('FIT result REQUIRED'); }
+    path = path || 'CT TAP';
+    addInv('CT Thorax, Abdomen, Pelvis');
+    reasons.push('Weight loss <50yr — CT TAP');
+  }
+  if (f.wl_50to85) {
+    urg = 'urgent'; reasons.push('Weight loss aged 50–85');
+    if (fit === null) { flags.push('FIT result REQUIRED'); }
+    else if (fit > 100) { path = path || 'Colonoscopy'; addInv('Colonoscopy'); reasons.push('FIT >100 (' + fit + ')'); }
+    else if (fit >= 10) { path = path || 'CTC + CT Thorax'; addInv('CTC'); addInv('CT Thorax'); reasons.push('FIT 10–100 (' + fit + ') — CTC + CT Thorax'); }
+    else { flags.push('FIT <10 (' + fit + ') — weight loss with low FIT, consider cancer at other sites; CT TAP if high suspicion'); if (!path) urg = 'review'; }
+  }
+  if (f.wl_over85) {
+    urg = 'urgent'; reasons.push('Weight loss aged >85');
+    path = path || 'CT TAP';
+    addInv('CT Thorax, Abdomen, Pelvis');
+    reasons.push('Weight loss >85yr — CT TAP regardless of FIT');
+  }
+
+  // ── 14. TRUST RULE: No CTC for ≥85 → CT AP ───────────────────
+  if (age !== null && age >= 85) {
+    var hadCTC = false;
+    inv = inv.map(function(x) { if (x === 'CTC') { hadCTC = true; return 'CT Abdomen & Pelvis'; } return x; });
+    if (path) path = path.replace(/CTC/g, 'CT AP');
+    reasons = reasons.map(function(r) { return r.replace(/CTC/g, 'CT AP'); });
+    if (hadCTC) notes.push('CTC substituted with CT AP — trust policy: no CTC for patients aged ≥85');
+  }
+
+  // ── 15. VERY HIGH FIT (>200) — consider staging CT TAP ────────
+  if (fit !== null && fit >= 200) {
+    if (inv.indexOf('CT Thorax, Abdomen, Pelvis') === -1 && inv.indexOf('CT Abdomen & Pelvis') === -1) {
+      addInv('CT TAP (staging)');
+      notes.push('FIT ≥200 — consider CT TAP for staging given high probability of malignancy');
+    }
+  }
+
+  // ── 16. RECENT INVESTIGATION → F2F ────────────────────────────
+  if (f.recentInvestYes && path) {
+    var origPath = path;
+    var origInv = inv.slice();
+    path = 'Face-to-Face (F2F) Appointment';
+    inv = ['F2F Clinic Review'];
+    reasons.push('Colonoscopy / relevant imaging within last 12 months — F2F instead of repeat investigation');
+    notes.push('Original pathway: ' + origPath + ' (' + origInv.join(', ') + ')');
+  }
+
+  // ── VALIDATION ────────────────────────────────────────────────
+  if (!f.bloodsConfirmed) flags.push('FBC, U+E, eGFR and CRP must be available (within 90 days)');
+  if ((f.ida_under50 || f.ida_over50) && !f.ferritinTtg) flags.push('Serum Ferritin and tTG IgA required for IDA referral');
+  if (f.onAnticoagulants && !f.coagProfileDone) notes.push('Coagulation profile required if on anticoagulants (not needed for DOACs/LMWH)');
+  if (!f.dreDone && !f.dreNotPossibleReason) flags.push('DRE is REQUIRED — or provide reason if not possible');
+  if (!f.cancerDiscussed) flags.push('Must confirm cancer possibility discussed with patient');
+  if (!f.patientAwareFindings) flags.push('Patient must be aware investigations may yield additional findings');
+  if (!f.patientAgreesInvasive) flags.push('Patient must agree to invasive tests');
+  if (!f.patientAvailable14Days) flags.push('Patient must be available within 14 days');
+
+  // ── NO PATHWAY ────────────────────────────────────────────────
+  if (!path && reasons.length === 0) {
+    path = 'No 2WW criteria met'; urg = 'none';
+    notes.push('Symptoms may not meet NICE NG12/DG56 criteria for urgent suspected cancer referral');
+  } else if (!path) {
+    path = 'Criteria met — awaiting complete data'; urg = 'review';
+  }
+
+  // Deduplicate
+  inv = inv.filter(function(v,i,a) { return a.indexOf(v) === i; });
+  reasons = reasons.filter(function(v,i,a) { return a.indexOf(v) === i; });
+  flags = flags.filter(function(v,i,a) { return a.indexOf(v) === i; });
+
+  return { pathway: path, urgency: urg, reasons: reasons, investigations: inv, flags: flags, triageNotes: notes };
+}
+
+// ═══ RENDER ═════════════════════════════════════════════════════
+function runTriage() {
+  var f = getForm();
+  var r = triage(f);
+  var labels = { urgent:'URGENT 2WW', review:'NEEDS REVIEW', standard:'STANDARD', none:'NO 2WW CRITERIA MET' };
+  var h = '<div class="result-panel ' + r.urgency + '">';
+  h += '<div class="result-header"><h2>Triage Output</h2><span class="badge ' + r.urgency + '">' + labels[r.urgency] + '</span></div>';
+  h += '<div class="result-body">';
+  h += '<div class="label">Recommended Pathway</div><div class="pathway">' + r.pathway + '</div>';
+  if (r.investigations.length) {
+    h += '<div class="group"><div class="label">Investigations</div><div class="inv-tags">';
+    r.investigations.forEach(function(x) { h += '<span class="inv-tag">' + x + '</span>'; });
+    h += '</div></div>';
+  }
+  if (r.reasons.length) {
+    h += '<div class="group"><div class="label">Criteria Met</div><ul class="criteria-list">';
+    r.reasons.forEach(function(x) { h += '<li>' + x + '</li>'; });
+    h += '</ul></div>';
+  }
+  if (r.flags.length) {
+    h += '<div class="group"><div class="flag-label">⚠ Actions Required / Warnings</div><ul class="flag-list">';
+    r.flags.forEach(function(x) { h += '<li>' + x + '</li>'; });
+    h += '</ul></div>';
+  }
+  if (r.triageNotes.length) {
+    h += '<div class="group"><div class="note-label">ℹ Triage Notes</div><ul class="note-list">';
+    r.triageNotes.forEach(function(x) { h += '<li>' + x + '</li>'; });
+    h += '</ul></div>';
+  }
+  h += '</div><div class="result-footer"><p>NICE NG12 (Oct 2023) · DG56 (Aug 2023) · UHNM Pathway (Jul 2024). <strong>Decision-support tool only</strong> — all triage decisions must be clinically validated.</p></div></div>';
+  document.getElementById('result-area').innerHTML = h;
+}
+
+function resetForm() {
+  document.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(function(x) { x.checked = false; });
+  document.querySelectorAll('input[type="number"], input[type="text"], textarea').forEach(function(x) { x.value = ''; });
+  document.querySelectorAll('select').forEach(function(x) { x.selectedIndex = 0; });
+  ['bleedType_over50','bleedType_under50','medDetails','coagField','ferritinField','dreFields_done','recentInvestDetails'].forEach(function(id) {
+    document.getElementById(id).style.display = 'none';
+  });
+  document.getElementById('dreFields_notdone').style.display = 'block';
+  document.getElementById('result-area').innerHTML = '<div class="placeholder"><div class="icon">📋</div><div class="msg">Complete the referral form</div><div class="sub">Triage output will appear here</div></div>';
+}
+</script>
+</body>
+</html>
